@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>字符串分割器 · Fomalhaut</title>
+  <link rel="icon" href="../resource/icon/favicon.ico">
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: #1f303e;
+      background: #f3f6f6;
+      --accent: #14666f;
+      --line: #d5e0e1;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { width: min(1520px, 100%); margin: 0 auto; padding: 24px 24px 48px; }
+    header { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; }
+    h1 { margin: 0; font-size: clamp(24px, 3vw, 32px); }
+    .workspace { display: grid; grid-template-columns: 0.9fr 1.1fr; gap: 20px; }
+    .panel {
+      min-width: 0; padding: 24px; background: white; border: 1px solid var(--line);
+      border-radius: 18px; box-shadow: 0 8px 24px rgba(30, 57, 65, 0.05);
+    }
+    .input-panel { display: flex; flex-direction: column; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    h2 { margin: 0; font-size: 21px; }
+    .count { color: var(--accent); font-size: 14px; font-variant-numeric: tabular-nums; }
+    button, .back {
+      background: #edf5f4; color: var(--accent); border: 1px solid #c8dcda;
+      border-radius: 8px; padding: 5px 12px; font: inherit; font-size: 14px; cursor: pointer;
+    }
+    .back { text-decoration: none; }
+    button:hover:enabled, .back:hover { background: #dceeed; }
+    button:disabled { opacity: 0.5; cursor: default; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    textarea, .result pre {
+      display: block; width: 100%; margin-top: 12px; padding: 12px 14px;
+      font: 15px/1.6 Consolas, "Microsoft YaHei", monospace;
+      color: inherit; border: 1px solid #b8caca; border-radius: 9px;
+    }
+    #source { flex: 1 1 auto; min-height: 220px; resize: none; }
+    .result h3 { font-size: 16px; font-weight: 650; margin: 0; }
+    .join-control { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+    .format-fields {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
+      width: 14rem; max-width: 100%;
+    }
+    .format-fields input {
+      width: 100%; min-width: 0; border: 1px solid #b8caca; border-radius: 6px;
+      padding: 5px 8px; font: 15px/1.4 Consolas, "Microsoft YaHei", monospace;
+    }
+    .join-control h3, .result button { flex-shrink: 0; }
+    .choices {
+      --choice-height: 2rem;
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px;
+      min-height: var(--choice-height); color: #596b75; font-size: 14px;
+    }
+    .choices label {
+      display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+      min-height: var(--choice-height); padding: 0 10px; color: #1f303e;
+      border: 1px solid var(--line); border-radius: 7px;
+    }
+    .choices label:has(:checked) { background: #edf5f4; border-color: #accfcb; }
+    .choices input { accent-color: var(--accent); margin: 0; }
+    .result { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+    .result pre {
+      margin: 8px 0 0; height: 180px; overflow: auto;
+      white-space: pre-wrap; overflow-wrap: anywhere; background: #f7f9f9; border-color: var(--line);
+    }
+    @media (max-width: 740px) {
+      main { padding: 18px 12px 30px; }
+      .workspace { grid-template-columns: 1fr; gap: 14px; }
+      .panel { padding: 18px; }
+      .input-panel { min-height: 310px; }
+      #source { height: 120px; min-height: 120px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <a class="back" href="../index.html" aria-label="返回站点目录">← 返回</a>
+      <h1>字符串分割器</h1>
+    </header>
+    <div class="workspace">
+      <section class="panel input-panel">
+        <h2><label for="source">输入文本</label></h2>
+        <textarea id="source" rows="7" spellcheck="false" placeholder="在这里输入或粘贴文本…"></textarea>
+        <div class="choices" id="choices" role="group" aria-label="用于拆分输入的分隔符"></div>
+      </section>
+      <section class="panel">
+        <div class="row">
+          <h2>分割结果</h2>
+          <span class="count" id="count" role="status"></span>
+        </div>
+        <div class="result">
+          <div class="row">
+            <div class="join-control">
+              <h3 id="custom-label">自定义分隔</h3>
+              <div class="format-fields">
+                <input id="prefix" type="text" placeholder="前缀" aria-label="前缀" spellcheck="false">
+                <input id="joiner" type="text" value=" " placeholder="分隔符" aria-label="分隔符" spellcheck="false">
+                <input id="suffix" type="text" placeholder="后缀" aria-label="后缀" spellcheck="false">
+              </div>
+            </div>
+            <button type="button" data-copy="custom" aria-label="复制自定义分隔结果">复制</button>
+          </div>
+          <pre id="custom" tabindex="0" aria-labelledby="custom-label"></pre>
+        </div>
+        <div class="result">
+          <div class="row"><h3 id="sql-label">SQL IN</h3><button type="button" data-copy="sql" aria-label="复制 SQL IN 结果">复制</button></div>
+          <pre id="sql" tabindex="0" aria-labelledby="sql-label"></pre>
+        </div>
+        <div class="result">
+          <div class="row"><h3 id="array-label">数组元素</h3><button type="button" data-copy="array" aria-label="复制数组元素结果">复制</button></div>
+          <pre id="array" tabindex="0" aria-labelledby="array-label"></pre>
+        </div>
+      </section>
+    </div>
+  </main>
+  <script>
+    const source = document.getElementById("source");
+    const choices = document.getElementById("choices");
+    const prefix = document.getElementById("prefix");
+    const joiner = document.getElementById("joiner");
+    const suffix = document.getElementById("suffix");
+    const copyButtons = document.querySelectorAll("[data-copy]");
+    const invisibleLabels = new Map([
+      [" ", "空格"], ["\u3000", "全角空格"], ["\u00a0", "不换行空格"],
+      ["\t", "制表符"], ["\n", "换行"], ["\r", "回车"], ["\v", "垂直制表符"], ["\f", "换页符"],
+      ["\u2028", "行分隔符"], ["\u2029", "段落分隔符"], ["\u200b", "零宽空格"],
+      ["\u200c", "零宽非连接符"], ["\u200d", "零宽连接符"], ["\ufeff", "零宽不换行空格"]
+    ]);
+    // Match literal newline markers and complete emoji before individual Unicode symbols.
+    const pattern = /(?:\/|\\)[rn]|(?:\p{RGI_Emoji}|[\p{Punctuation}\p{Symbol}])\p{Mark}*|[\p{Separator}\p{Control}\p{Format}]/gv;
+    const excluded = new Set();
+
+    function markerLabel(marker) {
+      if (invisibleLabels.has(marker)) return invisibleLabels.get(marker);
+      if (/^[\p{Separator}\p{Control}\p{Format}]$/u.test(marker)) {
+        const code = marker.codePointAt(0).toString(16).toUpperCase().padStart(4, "0");
+        return "不可见字符 U+" + code;
+      }
+      return marker;
+    }
+
+    function refresh(updateChoices) {
+      const text = source.value;
+      const found = new Set();
+      const items = [];
+      let start = 0;
+      for (const match of text.matchAll(pattern)) {
+        const marker = match[0];
+        found.add(marker);
+        if (excluded.has(marker)) continue;
+        if (match.index > start) items.push(text.slice(start, match.index));
+        start = match.index + marker.length;
+      }
+      if (start < text.length) items.push(text.slice(start));
+
+      if (updateChoices) {
+        if (!text) excluded.clear();
+        choices.textContent = found.size ? "" : "未检测到分隔符";
+        for (const marker of found) {
+          const label = document.createElement("label");
+          const box = document.createElement("input");
+          box.type = "checkbox";
+          box.value = marker;
+          box.checked = !excluded.has(marker);
+          label.append(box, markerLabel(marker));
+          choices.append(label);
+        }
+      }
+
+      document.getElementById("count").textContent = items.length + " 项";
+      document.getElementById("custom").textContent = items.length
+        ? prefix.value + items.join(joiner.value) + suffix.value
+        : "";
+      const sqlItems = items.map(item => "'" + item.replaceAll("'", "''") + "'");
+      document.getElementById("sql").textContent = items.length ? "(" + sqlItems.join(", ") + ")" : "";
+      document.getElementById("array").textContent = items.map(item => JSON.stringify(item)).join(", ");
+      for (const button of copyButtons) {
+        button.disabled = !items.length;
+        button.textContent = "复制";
+      }
+    }
+
+    source.addEventListener("input", () => refresh(true));
+    document.querySelector(".format-fields").addEventListener("input", () => refresh(false));
+    choices.addEventListener("change", event => {
+      const box = event.target;
+      if (box.checked) excluded.delete(box.value);
+      else excluded.add(box.value);
+      refresh(false);
+    });
+    for (const button of copyButtons) {
+      button.addEventListener("click", async () => {
+        const output = document.getElementById(button.dataset.copy);
+        const value = output.textContent;
+        try {
+          await navigator.clipboard.writeText(value);
+          if (output.textContent === value) button.textContent = "已复制";
+        } catch {
+          if (output.textContent !== value) return;
+          output.focus();
+          const range = document.createRange();
+          range.selectNodeContents(output);
+          const selection = window.getSelection();
+          selection.removeAllRanges();
+          selection.addRange(range);
+          button.textContent = document.execCommand("copy") ? "已复制" : "请手动复制";
+        }
+      });
+    }
+    refresh(true);
+  </script>
+</body>
+</html>
